@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Road Runner</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="game-shell" aria-label="Road Runner 게임">
+    <canvas id="game-canvas" width="360" height="640" aria-label="게임 화면"></canvas>
+
+    <div class="hud" aria-label="점수 정보">
+      <span>점수 <strong id="score">0</strong></span>
+      <span>최고 <strong id="best-score">0</strong></span>
+    </div>
+
+    <section id="start-screen" class="screen-panel" aria-labelledby="start-title">
+      <p class="eyebrow">ROAD RUNNER</p>
+      <h1 id="start-title">길을 건너세요</h1>
+      <p>다가오는 교통수단을 피해<br>더 멀리 나아가세요.</p>
+      <button id="start-button" type="button">게임 시작</button>
+    </section>
+
+    <section id="gameover-screen" class="screen-panel is-hidden" aria-labelledby="gameover-title">
+      <p class="eyebrow">GAME OVER</p>
+      <h1 id="gameover-title">다시 달릴 준비!</h1>
+      <p>이번 기록 <strong id="final-score">0</strong> · 최고 기록 <strong id="final-best-score">0</strong></p>
+      <p id="new-record" class="new-record is-hidden">새로운 최고 기록!</p>
+      <button id="restart-button" type="button">다시 시작</button>
+    </section>
+
+    <p id="status-message" class="status-message" aria-live="polite">방향키 또는 WASD로 움직일 수 있습니다.</p>
+  </main>
+
+  <script src="game.js"></script>
+</body>
+</html>
