@@ -1,3 +1,6 @@
+import { GAME_CONFIG, VEHICLE_TYPES } from './config.js';
+import { STAGE_DATA } from './stageData.js';
+
 const canvas = document.querySelector('#game-canvas');
 const context = canvas.getContext('2d');
 const startScreen = document.querySelector('#start-screen');
@@ -11,16 +14,9 @@ const finalScoreElement = document.querySelector('#final-score');
 const finalBestScoreElement = document.querySelector('#final-best-score');
 const newRecordElement = document.querySelector('#new-record');
 
-const COLUMNS = 9;
-const ROWS = 16;
+const COLUMNS = GAME_CONFIG.columns;
+const ROWS = GAME_CONFIG.visibleRows;
 const CELL = canvas.width / COLUMNS;
-const MOVE_DURATION = 110;
-const HIGH_SCORE_KEY = 'road-runner-best-score';
-const vehicleTypes = [
-  { name: '택시', color: '#f4c95d', length: 1.15, speed: 125 },
-  { name: '버스', color: '#e86d5a', length: 2.05, speed: 86 },
-  { name: '트램', color: '#6597d2', length: 2.7, speed: 68 },
-];
 
 let gameState = 'start';
 let animationFrameId = null;
@@ -28,10 +24,11 @@ let lastFrameTime = 0;
 let lanes = new Map();
 let player;
 let score = 0;
-let bestScore = Number(localStorage.getItem(HIGH_SCORE_KEY)) || 0;
+let bestScore = Number(localStorage.getItem(GAME_CONFIG.highScoreKey)) || 0;
 let cameraY = 0;
 let generatedTo = 0;
 let flashTime = 0;
+let crashUntil = 0;
 let touchStart = null;
 
 function randomBetween(min, max) {
@@ -39,15 +36,23 @@ function randomBetween(min, max) {
 }
 
 function isSafeRow(row) {
-  return row === 0 || row % 5 === 0;
+  return row === 0 || row % GAME_CONFIG.safeRowInterval === 0;
+}
+
+function getStage(scoreValue) {
+  return STAGE_DATA.reduce(
+    (currentStage, stage) => (scoreValue >= stage.startScore ? stage : currentStage),
+    STAGE_DATA[0],
+  );
 }
 
 function createLane(row) {
   if (isSafeRow(row)) return { row, safe: true, vehicles: [] };
 
-  const type = vehicleTypes[row % vehicleTypes.length];
+  const stage = getStage(score);
+  const type = VEHICLE_TYPES[row % VEHICLE_TYPES.length];
   const direction = row % 2 === 0 ? 1 : -1;
-  const gap = randomBetween(2.5, 4.2);
+  const gap = randomBetween(GAME_CONFIG.minVehicleGap, GAME_CONFIG.maxVehicleGap) * stage.gapMultiplier;
   const vehicles = [];
   let position = direction === 1 ? -type.length - randomBetween(0, gap) : COLUMNS + randomBetween(0, gap);
 
@@ -70,11 +75,18 @@ function resetGame() {
   lanes = new Map();
   generatedTo = 0;
   lanes.set(0, createLane(0));
-  ensureMap(ROWS + 12);
-  player = { x: Math.floor(COLUMNS / 2), y: 0, fromX: 4, fromY: 0, movingUntil: 0 };
+  ensureMap(ROWS + GAME_CONFIG.initialMapRows);
+  player = {
+    x: GAME_CONFIG.playerStartColumn,
+    y: 0,
+    fromX: GAME_CONFIG.playerStartColumn,
+    fromY: 0,
+    movingUntil: 0,
+  };
   score = 0;
   cameraY = 0;
   flashTime = 0;
+  crashUntil = 0;
   updateScore();
 }
 
@@ -102,17 +114,24 @@ function startGame() {
   setGameState('playing');
 }
 
-function endGame() {
+function showGameOver() {
   const isNewRecord = score > bestScore;
   if (isNewRecord) {
     bestScore = score;
-    localStorage.setItem(HIGH_SCORE_KEY, bestScore);
+    localStorage.setItem(GAME_CONFIG.highScoreKey, bestScore);
   }
   updateScore();
   finalScoreElement.textContent = score;
   finalBestScoreElement.textContent = bestScore;
   newRecordElement.classList.toggle('is-hidden', !isNewRecord);
   setGameState('gameover');
+}
+
+function beginCrash() {
+  flashTime = GAME_CONFIG.crashDuration;
+  crashUntil = performance.now() + GAME_CONFIG.crashDuration;
+  gameState = 'crashing';
+  statusMessage.textContent = '충돌했습니다.';
 }
 
 function movePlayer(dx, dy) {
@@ -125,8 +144,8 @@ function movePlayer(dx, dy) {
   player.fromY = player.y;
   player.x = nextX;
   player.y = nextY;
-  player.movingUntil = performance.now() + MOVE_DURATION;
-  ensureMap(player.y + ROWS + 8);
+  player.movingUntil = performance.now() + GAME_CONFIG.moveDuration;
+  ensureMap(player.y + ROWS + GAME_CONFIG.futureMapRows);
 
   if (player.y > score) {
     score = player.y;
@@ -135,15 +154,21 @@ function movePlayer(dx, dy) {
 }
 
 function update(deltaTime) {
-  const seconds = Math.min(deltaTime, 50) / 1000;
-  const difficulty = 1 + score * 0.018;
-  const targetCamera = Math.max(0, player.y - 7);
-  cameraY += (targetCamera - cameraY) * Math.min(1, seconds * 8);
   flashTime = Math.max(0, flashTime - deltaTime);
+
+  if (gameState === 'crashing') {
+    if (performance.now() >= crashUntil) showGameOver();
+    return;
+  }
+
+  const seconds = Math.min(deltaTime, GAME_CONFIG.maxFrameDelta) / 1000;
+  const stage = getStage(score);
+  const targetCamera = Math.max(0, player.y - GAME_CONFIG.cameraFollowOffset);
+  cameraY += (targetCamera - cameraY) * Math.min(1, seconds * 8);
 
   for (const lane of lanes.values()) {
     if (lane.safe) continue;
-    const speed = lane.type.speed * difficulty / CELL;
+    const speed = lane.type.speed * stage.speedMultiplier / CELL;
     for (const vehicle of lane.vehicles) vehicle.x += lane.direction * speed * seconds;
 
     const first = lane.vehicles[0];
@@ -164,7 +189,7 @@ function update(deltaTime) {
 function checkCollision() {
   const lane = lanes.get(player.y);
   if (!lane || lane.safe) return;
-  const movingProgress = Math.min(1, Math.max(0, (performance.now() - (player.movingUntil - MOVE_DURATION)) / MOVE_DURATION));
+  const movingProgress = Math.min(1, Math.max(0, (performance.now() - (player.movingUntil - GAME_CONFIG.moveDuration)) / GAME_CONFIG.moveDuration));
   const playerX = player.fromX + (player.x - player.fromX) * movingProgress;
   const playerLeft = playerX + 0.18;
   const playerRight = playerX + 0.82;
@@ -175,8 +200,7 @@ function checkCollision() {
   });
 
   if (collision) {
-    flashTime = 250;
-    endGame();
+    beginCrash();
   }
 }
 
@@ -226,7 +250,7 @@ function drawVehicle(vehicle, y) {
 }
 
 function drawPlayer() {
-  const progress = Math.min(1, Math.max(0, (performance.now() - (player.movingUntil - MOVE_DURATION)) / MOVE_DURATION));
+  const progress = Math.min(1, Math.max(0, (performance.now() - (player.movingUntil - GAME_CONFIG.moveDuration)) / GAME_CONFIG.moveDuration));
   const eased = 1 - (1 - progress) * (1 - progress);
   const x = (player.fromX + (player.x - player.fromX) * eased) * CELL;
   const y = rowScreenY(player.fromY + (player.y - player.fromY) * eased);
@@ -243,8 +267,15 @@ function render() {
   drawMap();
   if (player) drawPlayer();
   if (flashTime > 0) {
-    context.fillStyle = `rgba(255, 245, 215, ${flashTime / 500})`;
+    const progress = flashTime / GAME_CONFIG.crashDuration;
+    const playerX = (player.x + 0.5) * CELL;
+    const playerY = rowScreenY(player.y) + CELL * 0.5;
+    context.fillStyle = `rgba(255, 245, 215, ${progress * 0.45})`;
     context.fillRect(0, 0, canvas.width, canvas.height);
+    context.fillStyle = `rgba(255, 109, 69, ${progress})`;
+    context.beginPath();
+    context.arc(playerX, playerY, CELL * (0.35 + (1 - progress) * 0.9), 0, Math.PI * 2);
+    context.fill();
   }
 }
 
@@ -253,7 +284,9 @@ function gameLoop(timestamp) {
   lastFrameTime = timestamp;
   update(deltaTime);
   render();
-  animationFrameId = gameState === 'playing' ? requestAnimationFrame(gameLoop) : null;
+  animationFrameId = gameState === 'playing' || gameState === 'crashing'
+    ? requestAnimationFrame(gameLoop)
+    : null;
 }
 
 function startLoop() {
@@ -301,7 +334,7 @@ canvas.addEventListener('touchend', (event) => {
   const dx = touch.clientX - touchStart.x;
   const dy = touch.clientY - touchStart.y;
   touchStart = null;
-  if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < GAME_CONFIG.minSwipeDistance) return;
   movePlayer(Math.abs(dx) > Math.abs(dy) ? Math.sign(dx) : 0, Math.abs(dy) >= Math.abs(dx) ? -Math.sign(dy) : 0);
 }, { passive: true });
 
