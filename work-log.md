@@ -7,3 +7,4 @@
 2026-11-18 17:13 / AGENTS.md 최신 지침 확인 및 작업 기록 절차 보완 / prompt.txt, work-log.md / 작업 전 프로젝트 지침을 재확인하고 사용자 프롬프트 기록 규칙을 적용함
 2026-11-18 17:16 / 차량이 도로 가장자리에서 생성되도록 수정 / game.js, prompt.txt, work-log.md / 차선 내부에 차량을 미리 배치하지 않고 화면 밖에서 시간 간격으로 생성함
 2026-11-25 16:05 / 출시 정책 명세 추가 / spec.md, prompt.txt, work-log.md / 요청한 배포·SDK·수익화 범위만 명세 끝에 추가함
+2026-11-25 16:10 / 원스토어 웹게임 SDK 기본 연동 / index.html, game.js, prompt.txt, work-log.md / SDK 초기화·로딩·시작과 일반 브라우저 fallback, pause·resume 게임 루프 처리를 연결함

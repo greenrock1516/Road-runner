@@ -30,6 +30,12 @@ let generatedTo = 0;
 let flashTime = 0;
 let crashUntil = 0;
 let touchStart = null;
+let isBooted = false;
+let isGameStartEnabled = false;
+let isPaused = false;
+let wasRunningBeforePause = false;
+let pausedCrashTime = 0;
+let pausedAudio = [];
 
 function randomBetween(min, max) {
   return min + Math.random() * (max - min);
@@ -103,8 +109,36 @@ function setGameState(nextState) {
 }
 
 function startGame() {
+  if (!isGameStartEnabled || isPaused) return;
   resetGame();
   setGameState('playing');
+}
+
+export function pauseGame() {
+  if (isPaused) return;
+
+  isPaused = true;
+  wasRunningBeforePause = gameState === 'playing' || gameState === 'crashing';
+  pausedCrashTime = gameState === 'crashing' ? Math.max(0, crashUntil - performance.now()) : 0;
+  pausedAudio = [...document.querySelectorAll('audio')].filter((audio) => !audio.paused);
+  pausedAudio.forEach((audio) => audio.pause());
+  stopLoop();
+}
+
+export function resumeGame() {
+  if (!isPaused) return;
+
+  isPaused = false;
+  if (gameState === 'crashing') crashUntil = performance.now() + pausedCrashTime;
+  pausedAudio.forEach((audio) => audio.play().catch(() => {}));
+  pausedAudio = [];
+  if (wasRunningBeforePause) startLoop();
+  wasRunningBeforePause = false;
+}
+
+export function enableGameStart() {
+  isGameStartEnabled = true;
+  startButton.disabled = false;
 }
 
 function showGameOver() {
@@ -306,32 +340,38 @@ function handleDirection(key) {
   return directions[key];
 }
 
-startButton.addEventListener('click', startGame);
-restartButton.addEventListener('click', startGame);
+export function bootGame() {
+  if (isBooted) return;
 
-window.addEventListener('keydown', (event) => {
-  const direction = handleDirection(event.key);
-  if (direction) {
-    event.preventDefault();
-    movePlayer(...direction);
-  }
-  if ((event.key === 'Enter' || event.key === ' ') && gameState === 'gameover') startGame();
-});
+  isBooted = true;
+  startButton.disabled = true;
+  startButton.addEventListener('click', startGame);
+  restartButton.addEventListener('click', startGame);
 
-canvas.addEventListener('touchstart', (event) => {
-  const touch = event.changedTouches[0];
-  touchStart = { x: touch.clientX, y: touch.clientY };
-}, { passive: true });
+  window.addEventListener('keydown', (event) => {
+    const direction = handleDirection(event.key);
+    if (direction) {
+      event.preventDefault();
+      movePlayer(...direction);
+    }
+    if ((event.key === 'Enter' || event.key === ' ') && gameState === 'gameover') startGame();
+  });
 
-canvas.addEventListener('touchend', (event) => {
-  if (!touchStart) return;
-  const touch = event.changedTouches[0];
-  const dx = touch.clientX - touchStart.x;
-  const dy = touch.clientY - touchStart.y;
-  touchStart = null;
-  if (Math.max(Math.abs(dx), Math.abs(dy)) < GAME_CONFIG.minSwipeDistance) return;
-  movePlayer(Math.abs(dx) > Math.abs(dy) ? Math.sign(dx) : 0, Math.abs(dy) >= Math.abs(dx) ? -Math.sign(dy) : 0);
-}, { passive: true });
+  canvas.addEventListener('touchstart', (event) => {
+    const touch = event.changedTouches[0];
+    touchStart = { x: touch.clientX, y: touch.clientY };
+  }, { passive: true });
 
-resetGame();
-render();
+  canvas.addEventListener('touchend', (event) => {
+    if (!touchStart) return;
+    const touch = event.changedTouches[0];
+    const dx = touch.clientX - touchStart.x;
+    const dy = touch.clientY - touchStart.y;
+    touchStart = null;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < GAME_CONFIG.minSwipeDistance) return;
+    movePlayer(Math.abs(dx) > Math.abs(dy) ? Math.sign(dx) : 0, Math.abs(dy) >= Math.abs(dx) ? -Math.sign(dy) : 0);
+  }, { passive: true });
+
+  resetGame();
+  render();
+}
