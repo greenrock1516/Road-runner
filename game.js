@@ -53,15 +53,8 @@ function createLane(row) {
   const type = VEHICLE_TYPES[row % VEHICLE_TYPES.length];
   const direction = row % 2 === 0 ? 1 : -1;
   const gap = randomBetween(GAME_CONFIG.minVehicleGap, GAME_CONFIG.maxVehicleGap) * stage.gapMultiplier;
-  const vehicles = [];
-  let position = direction === 1 ? -type.length - randomBetween(0, gap) : COLUMNS + randomBetween(0, gap);
 
-  while (direction === 1 ? position < COLUMNS + type.length : position > -type.length) {
-    vehicles.push({ x: position, type });
-    position += direction * (type.length + gap);
-  }
-
-  return { row, safe: false, direction, type, gap, vehicles };
+  return { row, safe: false, direction, type, gap, vehicles: [], spawnIn: 0 };
 }
 
 function ensureMap(targetRow) {
@@ -171,15 +164,17 @@ function update(deltaTime) {
     const speed = lane.type.speed * stage.speedMultiplier / CELL;
     for (const vehicle of lane.vehicles) vehicle.x += lane.direction * speed * seconds;
 
-    const first = lane.vehicles[0];
-    const last = lane.vehicles[lane.vehicles.length - 1];
-    if (lane.direction === 1 && first.x > COLUMNS + first.type.length) {
-      lane.vehicles.shift();
-      lane.vehicles.push({ x: last.x - (lane.type.length + lane.gap), type: lane.type });
-    }
-    if (lane.direction === -1 && first.x < -first.type.length) {
-      lane.vehicles.shift();
-      lane.vehicles.push({ x: last.x + (lane.type.length + lane.gap), type: lane.type });
+    lane.vehicles = lane.vehicles.filter((vehicle) => (
+      lane.direction === 1 ? vehicle.x < COLUMNS : vehicle.x + vehicle.type.length > 0
+    ));
+    lane.spawnIn -= seconds;
+
+    while (lane.spawnIn <= 0) {
+      lane.vehicles.push({
+        x: lane.direction === 1 ? -lane.type.length : COLUMNS,
+        type: lane.type,
+      });
+      lane.spawnIn += (lane.type.length + lane.gap) / speed;
     }
   }
 
