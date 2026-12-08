@@ -1,0 +1,417 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>플레이어 캐릭터 시안 비교</title>
+  <style>
+    :root {
+      --grass: #5D9D58;
+      --road: #47515D;
+      --cream: #FFF9E8;
+      --yellow: #F4C95D;
+      --coral: #E86D5A;
+      font-family: 'Pretendard', 'Apple SD Gothic Neo', sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      padding: 32px 20px;
+      display: grid;
+      place-items: center;
+      background: var(--road);
+      color: var(--cream);
+    }
+
+    .sheet {
+      width: 100%;
+      max-width: 820px;
+      display: grid;
+      gap: 24px;
+      justify-items: center;
+      text-align: center;
+    }
+
+    .header {
+      display: grid;
+      gap: 8px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 36px;
+      font-weight: 800;
+      line-height: 1.15;
+    }
+
+    .subtitle {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--cream);
+    }
+
+    .cards {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .card {
+      padding: 16px;
+      border-radius: 24px;
+      background: var(--cream);
+      color: var(--road);
+      display: grid;
+      gap: 10px;
+      justify-items: center;
+      cursor: pointer;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      max-width: 210px;
+      aspect-ratio: 1 / 1;
+      border-radius: 18px;
+    }
+
+    .card h2 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 800;
+    }
+
+    .card p {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 500;
+      line-height: 1.45;
+    }
+
+    button {
+      border: 0;
+      border-radius: 999px;
+      padding: 12px 26px;
+      background: var(--yellow);
+      color: var(--road);
+      box-shadow: 0 5px 0 var(--coral);
+      font-family: inherit;
+      font-size: 18px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform 80ms ease, box-shadow 80ms ease;
+    }
+
+    button:active {
+      transform: translateY(4px);
+      box-shadow: 0 1px 0 var(--coral);
+    }
+
+    @media (max-width: 640px) {
+      .cards {
+        gap: 8px;
+      }
+
+      .card {
+        padding: 10px 8px;
+        border-radius: 18px;
+      }
+
+      .card h2 {
+        font-size: 18px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="sheet">
+    <header class="header">
+      <h1>플레이어 캐릭터 시안</h1>
+      <p class="subtitle">design.md 기준 5색 · 둥근 카툰 스타일 · 카드를 눌러 점프 동작을 확인할 수 있습니다.</p>
+    </header>
+
+    <section class="cards" aria-label="플레이어 캐릭터 시안 목록">
+      <article class="card" data-variant="raincoat">
+        <canvas width="210" height="210" aria-label="시안 1 우비 여행자"></canvas>
+        <h2>시안 1 · 우비 여행자</h2>
+        <p>노란 후드와 빨간 배낭으로 도로와 풀밭 어디서나 눈에 띄는 실루엣</p>
+      </article>
+
+      <article class="card" data-variant="beanie">
+        <canvas width="210" height="210" aria-label="시안 2 비니 모험가"></canvas>
+        <h2>시안 2 · 비니 모험가</h2>
+        <p>코랄 비니와 크림 스웨터, 노란 스카프로 포인트를 준 꼬마 여행자</p>
+      </article>
+
+      <article class="card" data-variant="chick">
+        <canvas width="210" height="210" aria-label="시안 3 병아리 여행자"></canvas>
+        <h2>시안 3 · 병아리 여행자</h2>
+        <p>둥근 몸통과 빨간 작은 날개·부리로 표현한 경쾌한 마스코트형</p>
+      </article>
+    </section>
+
+    <button id="jump-button" type="button">점프 미리보기</button>
+  </main>
+
+  <script>
+    const PALETTE = {
+      grass: '#5D9D58',
+      road: '#47515D',
+      cream: '#FFF9E8',
+      yellow: '#F4C95D',
+      coral: '#E86D5A',
+    };
+
+    const cards = Array.from(document.querySelectorAll('.card'));
+    const jumpState = {
+      active: false,
+      startTime: 0,
+      duration: 420,
+      target: 'all',
+    };
+
+    function drawRoundRect(ctx, x, y, w, h, r) {
+      ctx.beginPath();
+      if (ctx.roundRect) {
+        ctx.roundRect(x, y, w, h, r);
+      } else {
+        ctx.rect(x, y, w, h);
+      }
+      ctx.closePath();
+    }
+
+    function drawStage(ctx, w, h) {
+      ctx.fillStyle = PALETTE.grass;
+      ctx.fillRect(0, 0, w, h * 0.48);
+
+      ctx.fillStyle = PALETTE.road;
+      ctx.fillRect(0, h * 0.48, w, h * 0.52);
+
+      // 2.5D 경계 턱 및 차선 점선
+      ctx.fillStyle = PALETTE.cream;
+      drawRoundRect(ctx, 0, h * 0.46, w, 6, 3);
+      ctx.fill();
+
+      for (let x = 18; x < w - 18; x += 48) {
+        drawRoundRect(ctx, x, h * 0.74, 28, 7, 3.5);
+        ctx.fill();
+      }
+    }
+
+    function drawShadow(ctx, cx, cy, scale) {
+      ctx.save();
+      ctx.fillStyle = PALETTE.road;
+      ctx.globalAlpha = 0.28;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, 34 * scale, 13 * scale, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawEyes(ctx, cx, y) {
+      ctx.fillStyle = PALETTE.road;
+      ctx.beginPath();
+      ctx.arc(cx - 10, y, 4.2, 0, Math.PI * 2);
+      ctx.arc(cx + 10, y, 4.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    function drawRaincoatTraveler(ctx, cx, cy) {
+      // 뒤쪽 빨간 배낭 (2.5D 입체감)
+      ctx.fillStyle = PALETTE.coral;
+      drawRoundRect(ctx, cx - 32, cy - 26, 64, 34, 14);
+      ctx.fill();
+
+      // 다리/신발
+      ctx.fillStyle = PALETTE.road;
+      drawRoundRect(ctx, cx - 18, cy + 12, 13, 14, 6);
+      ctx.fill();
+      drawRoundRect(ctx, cx + 5, cy + 12, 13, 14, 6);
+      ctx.fill();
+
+      // 노란 우비 몸통
+      ctx.fillStyle = PALETTE.yellow;
+      drawRoundRect(ctx, cx - 26, cy - 24, 52, 42, 20);
+      ctx.fill();
+
+      // 후드 윤곽 및 크림 얼굴
+      ctx.fillStyle = PALETTE.yellow;
+      ctx.beginPath();
+      ctx.arc(cx, cy - 42, 29, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = PALETTE.cream;
+      ctx.beginPath();
+      ctx.arc(cx, cy - 38, 21, 0, Math.PI * 2);
+      ctx.fill();
+
+      drawEyes(ctx, cx, cy - 38);
+
+      // 빨간 단추 포인트
+      ctx.fillStyle = PALETTE.coral;
+      ctx.beginPath();
+      ctx.arc(cx, cy - 4, 4, 0, Math.PI * 2);
+      ctx.arc(cx, cy + 7, 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    function drawBeanieTraveler(ctx, cx, cy) {
+      // 노란 스카프 끝자락
+      ctx.fillStyle = PALETTE.yellow;
+      drawRoundRect(ctx, cx + 10, cy - 16, 18, 22, 8);
+      ctx.fill();
+
+      // 신발
+      ctx.fillStyle = PALETTE.road;
+      drawRoundRect(ctx, cx - 17, cy + 13, 13, 13, 6);
+      ctx.fill();
+      drawRoundRect(ctx, cx + 4, cy + 13, 13, 13, 6);
+      ctx.fill();
+
+      // 크림 스웨터 몸통
+      ctx.fillStyle = PALETTE.cream;
+      drawRoundRect(ctx, cx - 25, cy - 22, 50, 40, 18);
+      ctx.fill();
+
+      // 목 스카프
+      ctx.fillStyle = PALETTE.yellow;
+      drawRoundRect(ctx, cx - 22, cy - 24, 44, 12, 6);
+      ctx.fill();
+
+      // 얼굴
+      ctx.fillStyle = PALETTE.cream;
+      ctx.beginPath();
+      ctx.arc(cx, cy - 40, 23, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 코랄 비니 모자 + 방울
+      ctx.fillStyle = PALETTE.coral;
+      ctx.beginPath();
+      ctx.arc(cx, cy - 48, 24, Math.PI, 0);
+      ctx.fill();
+      drawRoundRect(ctx, cx - 25, cy - 52, 50, 12, 6);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(cx, cy - 73, 7, 0, Math.PI * 2);
+      ctx.fill();
+
+      drawEyes(ctx, cx, cy - 34);
+    }
+
+    function drawChickTraveler(ctx, cx, cy) {
+      // 작은 발
+      ctx.fillStyle = PALETTE.coral;
+      drawRoundRect(ctx, cx - 16, cy + 14, 11, 11, 5);
+      ctx.fill();
+      drawRoundRect(ctx, cx + 5, cy + 14, 11, 11, 5);
+      ctx.fill();
+
+      // 양쪽 코랄 날개(가방 겸용 포인트)
+      ctx.fillStyle = PALETTE.coral;
+      drawRoundRect(ctx, cx - 35, cy - 16, 16, 26, 8);
+      ctx.fill();
+      drawRoundRect(ctx, cx + 19, cy - 16, 16, 26, 8);
+      ctx.fill();
+
+      // 동글동글한 노란 몸통
+      ctx.fillStyle = PALETTE.yellow;
+      ctx.beginPath();
+      ctx.arc(cx, cy - 16, 32, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 머리 깃털
+      ctx.beginPath();
+      ctx.arc(cx - 4, cy - 52, 8, 0, Math.PI * 2);
+      ctx.arc(cx + 5, cy - 50, 6, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 크림 배 무늬
+      ctx.fillStyle = PALETTE.cream;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy - 4, 19, 15, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      drawEyes(ctx, cx, cy - 28);
+
+      // 코랄 부리
+      ctx.fillStyle = PALETTE.coral;
+      drawRoundRect(ctx, cx - 7, cy - 24, 14, 9, 4.5);
+      ctx.fill();
+    }
+
+    const DRAWERS = {
+      raincoat: drawRaincoatTraveler,
+      beanie: drawBeanieTraveler,
+      chick: drawChickTraveler,
+    };
+
+    function render(now) {
+      let jumpProgress = 0;
+      if (jumpState.active) {
+        const elapsed = now - jumpState.startTime;
+        if (elapsed >= jumpState.duration) {
+          jumpState.active = false;
+        } else {
+          jumpProgress = elapsed / jumpState.duration;
+        }
+      }
+
+      cards.forEach((card) => {
+        const variant = card.dataset.variant;
+        const canvas = card.querySelector('canvas');
+        const ctx = canvas.getContext('2d');
+        const w = canvas.width;
+        const h = canvas.height;
+
+        ctx.clearRect(0, 0, w, h);
+        drawStage(ctx, w, h);
+
+        const shouldJump = jumpState.active && (jumpState.target === 'all' || jumpState.target === variant);
+        const arc = shouldJump ? Math.sin(jumpProgress * Math.PI) : 0;
+        const jumpHeight = arc * 26;
+        const shadowScale = 1 - arc * 0.28;
+
+        // 잔디와 도로 경계 앞쪽에 캐릭터 배치
+        const baseX = w / 2;
+        const baseY = h * 0.62;
+
+        drawShadow(ctx, baseX, baseY + 23, shadowScale);
+
+        ctx.save();
+        const squashX = shouldJump ? 1 - arc * 0.06 : 1;
+        const stretchY = shouldJump ? 1 + arc * 0.08 : 1;
+        ctx.translate(baseX, baseY - jumpHeight);
+        ctx.scale(squashX, stretchY);
+        DRAWERS[variant](ctx, 0, 0);
+        ctx.restore();
+      });
+
+      if (jumpState.active) {
+        requestAnimationFrame(render);
+      }
+    }
+
+    function triggerJump(target) {
+      jumpState.active = true;
+      jumpState.startTime = performance.now();
+      jumpState.target = target;
+      requestAnimationFrame(render);
+    }
+
+    cards.forEach((card) => {
+      card.addEventListener('click', () => triggerJump(card.dataset.variant));
+    });
+
+    document.getElementById('jump-button').addEventListener('click', () => triggerJump('all'));
+
+    requestAnimationFrame(render);
+  </script>
+</body>
+</html>

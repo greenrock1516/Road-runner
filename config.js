@@ -7,7 +7,7 @@ export const GAME_CONFIG = {
   playerStartColumn: 4,
   cameraFollowOffset: 7,
   moveDuration: 110,
-  crashDuration: 360,
+  crashDuration: 1000,
   maxFrameDelta: 50,
   minVehicleGap: 2.5,
   maxVehicleGap: 4.2,
@@ -16,7 +16,7 @@ export const GAME_CONFIG = {
 };
 
 export const VEHICLE_TYPES = [
-  { name: '택시', color: '#f4c95d', length: 1.15, speed: 125 },
-  { name: '버스', color: '#e86d5a', length: 2.05, speed: 86 },
-  { name: '트램', color: '#6597d2', length: 2.7, speed: 68 },
+  { name: '오토바이', color: '#f4c95d', length: 1.15, speed: 125, image: 'vehicle-motorcycle-yellow.png' },
+  { name: '자동차', color: '#e86d5a', length: 2.05, speed: 86, image: 'vehicle-car-red.png' },
+  { name: '버스', color: '#6597d2', length: 2.7, speed: 68, image: 'vehicle-bus-blue.png' },
 ];

@@ -8,3 +8,24 @@
 2026-11-18 17:16 / 차량이 도로 가장자리에서 생성되도록 수정 / game.js, prompt.txt, work-log.md / 차선 내부에 차량을 미리 배치하지 않고 화면 밖에서 시간 간격으로 생성함
 2026-11-25 16:05 / 출시 정책 명세 추가 / spec.md, prompt.txt, work-log.md / 요청한 배포·SDK·수익화 범위만 명세 끝에 추가함
 2026-11-25 16:10 / 원스토어 웹게임 SDK 기본 연동 / index.html, game.js, prompt.txt, work-log.md / SDK 초기화·로딩·시작과 일반 브라우저 fallback, pause·resume 게임 루프 처리를 연결함
+2026-12-09 04:09 / spec.md 기반 design.md 작성 / design.md, work-log.md / 카툰 스타일·5색 팔레트·3단계 글자 크기·9:16 배치·제외 기준을 32줄로 정리함
+2026-12-09 04:10 / 플레이어 캐릭터 시안 3종 test.html 작성 / test.html, work-log.md / design.md의 5색과 둥근 카툰 스타일·글자 크기·버튼 규칙으로 캔버스 시안 3종을 나란히 구현함
+2026-12-09 04:16 / design.md 기준 시작 화면 스타일 다듬기 / styles.css, work-log.md / 다른 화면에 영향이 없도록 #start-screen과 #start-button 범위만 5색·3단계 글자 크기·알약형 버튼 규칙으로 재정의함
+2026-12-09 04:19 / 게임 플레이어를 test.html 1번 시안으로 교체 / game.js, work-log.md / checkCollision과 위치·크기 비율은 유지하고 drawPlayer만 우비 여행자 코드 드로잉으로 변경함
+2026-12-09 04:24 / design.md 기반 배경·캐릭터 이미지 생성 프롬프트 작성 / prompt.txt, work-log.md / 코드 변경 없이 5색 팔레트와 2.5D 탑다운·9:16 구성을 프롬프트에 반영함
+2026-12-09 04:27 / 모바일 게임 배경 이미지 생성 / assets/images/background.png, prompt.txt, work-log.md / 풀밭과 도로 반복 구성 및 둥근 카툰 스타일을 적용함
+2026-12-09 04:36 / 생성한 이미지를 게임 배경에 적용 / game.js, prompt.txt, work-log.md / 안전지대와 도로 행에 이미지의 해당 부분을 맞춰 기존 게임 판정과 일치시킴
+2026-12-09 04:40 / 플레이어 캐릭터 4방향 전신 도안 생성 / assets/images/player-turnaround.png, prompt.txt, work-log.md / 기존 우비 여행자의 색상과 형태를 유지해 방향별 외형을 비교할 수 있게 구성함
+2026-12-09 04:45 / 캐릭터 4방향 투명 PNG 생성 / assets/images/player-front.png, assets/images/player-back.png, assets/images/player-left.png, assets/images/player-right.png, prompt.txt, work-log.md / 기존 도안을 참조해 각 방향을 개별 전신 이미지로 분리함
+2026-12-09 04:48 / 플레이어 이동 방향별 이미지 적용 / game.js, prompt.txt, work-log.md / 기존 네 PNG를 이동 방향에 연결하고 점프와 충돌 판정을 유지함
+2026-12-09 04:52 / 버스·자동차·오토바이 이미지 생성 / assets/images/vehicle-bus.png, assets/images/vehicle-car.png, assets/images/vehicle-motorcycle.png, prompt.txt, work-log.md / 크기별 차량 형태를 구분해 게임의 카툰 스타일로 제작함
+2026-12-09 04:56 / 차량 이미지 주 색상 변경 / assets/images/vehicle-bus-blue.png, assets/images/vehicle-car-red.png, assets/images/vehicle-motorcycle-yellow.png, prompt.txt, work-log.md / 기존 도안을 유지하며 차량별 주 색을 파랑·빨강·노랑으로 구분함
+2026-12-09 04:57 / 크기별 차량 이미지 적용 / config.js, game.js, prompt.txt, work-log.md / 기존 차량의 길이·속도·충돌 판정을 유지하고 진행 방향에 맞춰 이미지를 반전함
+2026-12-09 05:02 / 충돌 폭발 GIF 제작 / assets/images/collision.gif, prompt.txt, work-log.md / 카툰 폭발의 8단계를 연속 프레임으로 구성했으나 배경 투명도가 불완전함
+2026-12-09 05:06 / 충돌 GIF 배경 제거 / assets/images/collision-transparent.gif, prompt.txt, work-log.md / 원본 연속 이미지의 배경을 제거하고 8프레임 GIF로 재구성함
+2026-12-09 05:07 / 충돌 GIF에 소멸 단계 추가 / assets/images/collision-fade.gif, prompt.txt, work-log.md / 기존 마지막 프레임을 점차 투명하게 만들어 폭발이 사라지도록 연결함
+2026-12-09 05:08 / 충돌 GIF 구름 소멸 단계 수정 / assets/images/collision-dissipate.gif, prompt.txt, work-log.md / 크기와 개수가 줄어드는 별도 구름 프레임과 빈 프레임을 연결함
+2026-12-09 05:10 / 충돌 애니메이션 게임 적용 / game.js, config.js, assets/images/collision-frames/0.png, assets/images/collision-frames/1.png, assets/images/collision-frames/2.png, assets/images/collision-frames/3.png, assets/images/collision-frames/4.png, assets/images/collision-frames/5.png, assets/images/collision-frames/6.png, assets/images/collision-frames/7.png, assets/images/collision-frames/8.png, assets/images/collision-frames/9.png, prompt.txt, work-log.md / GIF 프레임을 충돌 위치에 순서대로 표시하고 소멸 후 게임 오버로 전환함
+2026-12-09 05:14 / 충돌 중심 고정 애니메이션 적용 / game.js, assets/images/collision-burst.png, prompt.txt, work-log.md / 단일 폭발 이미지를 충돌 위치에서 확대하고 서서히 투명하게 해 옆으로 흐르는 현상을 제거함
+2026-12-09 05:23 / 게임 효과음 적용 순간 검토 / prompt.txt, work-log.md / 기존 조작과 상태 전환의 빈도를 기준으로 효과음과 무음 권장 순간을 구분함
+2026-12-09 05:35 / 게임 효과음 5종 제작 / assets/audio/start.wav, assets/audio/move.wav, assets/audio/crash.wav, assets/audio/game-over.wav, assets/audio/record.wav, prompt.txt, work-log.md / 각 효과음을 요청 길이에 맞춰 배경 소음 없이 합성함

@@ -3,6 +3,31 @@ import { STAGE_DATA } from './stageData.js';
 
 const canvas = document.querySelector('#game-canvas');
 const context = canvas.getContext('2d');
+const backgroundImage = new Image();
+backgroundImage.src = './assets/images/background.png';
+backgroundImage.addEventListener('load', () => {
+  if (isBooted) render();
+});
+const playerImages = {};
+for (const direction of ['front', 'back', 'left', 'right']) {
+  const image = new Image();
+  image.addEventListener('load', () => {
+    if (isBooted) render();
+  });
+  image.src = `./assets/images/player-${direction}.png`;
+  playerImages[direction] = image;
+}
+const vehicleImages = new Map();
+for (const type of VEHICLE_TYPES) {
+  const image = new Image();
+  image.addEventListener('load', () => {
+    if (isBooted) render();
+  });
+  image.src = `./assets/images/${type.image}`;
+  vehicleImages.set(type, image);
+}
+const crashImage = new Image();
+crashImage.src = './assets/images/collision-burst.png';
 const startScreen = document.querySelector('#start-screen');
 const gameoverScreen = document.querySelector('#gameover-screen');
 const startButton = document.querySelector('#start-button');
@@ -27,8 +52,8 @@ let score = 0;
 let bestScore = Number(localStorage.getItem(GAME_CONFIG.highScoreKey)) || 0;
 let cameraY = 0;
 let generatedTo = 0;
-let flashTime = 0;
 let crashUntil = 0;
+let crashPosition = null;
 let touchStart = null;
 let isBooted = false;
 let isGameStartEnabled = false;
@@ -81,11 +106,12 @@ function resetGame() {
     fromX: GAME_CONFIG.playerStartColumn,
     fromY: 0,
     movingUntil: 0,
+    direction: 'back',
   };
   score = 0;
   cameraY = 0;
-  flashTime = 0;
   crashUntil = 0;
+  crashPosition = null;
   updateScore();
 }
 
@@ -155,7 +181,12 @@ function showGameOver() {
 }
 
 function beginCrash() {
-  flashTime = GAME_CONFIG.crashDuration;
+  const progress = Math.min(1, Math.max(0, (performance.now() - (player.movingUntil - GAME_CONFIG.moveDuration)) / GAME_CONFIG.moveDuration));
+  const eased = 1 - (1 - progress) * (1 - progress);
+  crashPosition = {
+    x: (player.fromX + (player.x - player.fromX) * eased + 0.5) * CELL,
+    y: rowScreenY(player.fromY + (player.y - player.fromY) * eased) + CELL * 0.5,
+  };
   crashUntil = performance.now() + GAME_CONFIG.crashDuration;
   gameState = 'crashing';
   statusMessage.textContent = '충돌했습니다.';
@@ -163,6 +194,7 @@ function beginCrash() {
 
 function movePlayer(dx, dy) {
   if (gameState !== 'playing' || performance.now() < player.movingUntil) return;
+  player.direction = dy > 0 ? 'back' : dy < 0 ? 'front' : dx < 0 ? 'left' : 'right';
   const nextX = Math.max(0, Math.min(COLUMNS - 1, player.x + dx));
   const nextY = Math.max(0, player.y + dy);
   if (nextX === player.x && nextY === player.y) return;
@@ -181,8 +213,6 @@ function movePlayer(dx, dy) {
 }
 
 function update(deltaTime) {
-  flashTime = Math.max(0, flashTime - deltaTime);
-
   if (gameState === 'crashing') {
     if (performance.now() >= crashUntil) showGameOver();
     return;
@@ -247,6 +277,15 @@ function drawMap() {
     const lane = lanes.get(row);
     if (!lane) continue;
     const y = rowScreenY(row);
+    if (backgroundImage.complete && backgroundImage.naturalWidth) {
+      const sourceY = lane.safe ? 0.21 : 0.11;
+      const sourceHeight = lane.safe ? 0.1 : 0.09;
+      context.drawImage(backgroundImage, 0, backgroundImage.height * sourceY, backgroundImage.width, backgroundImage.height * sourceHeight, 0, y, canvas.width, CELL);
+      if (!lane.safe) {
+        for (const vehicle of lane.vehicles) drawVehicle(vehicle, y, lane.direction);
+      }
+      continue;
+    }
     if (lane.safe) {
       context.fillStyle = '#5d9d58';
       context.fillRect(0, y, canvas.width, CELL);
@@ -263,13 +302,26 @@ function drawMap() {
     for (let column = 0; column < COLUMNS; column += 2) {
       context.fillRect(column * CELL + CELL * 0.2, y + CELL * 0.48, CELL * 0.58, CELL * 0.07);
     }
-    for (const vehicle of lane.vehicles) drawVehicle(vehicle, y);
+    for (const vehicle of lane.vehicles) drawVehicle(vehicle, y, lane.direction);
   }
 }
 
-function drawVehicle(vehicle, y) {
+function drawVehicle(vehicle, y, direction) {
   const x = vehicle.x * CELL;
   const width = vehicle.type.length * CELL;
+  const image = vehicleImages.get(vehicle.type);
+  if (image.complete && image.naturalWidth) {
+    context.save();
+    if (direction < 0) {
+      context.translate(x + width, 0);
+      context.scale(-1, 1);
+    } else {
+      context.translate(x, 0);
+    }
+    context.drawImage(image, 0, y + CELL * 0.1, width, CELL * 0.8);
+    context.restore();
+    return;
+  }
   context.fillStyle = '#1c2931';
   context.fillRect(x + CELL * 0.1, y + CELL * 0.7, width - CELL * 0.18, CELL * 0.14);
   context.fillStyle = vehicle.type.color;
@@ -278,33 +330,104 @@ function drawVehicle(vehicle, y) {
   context.fillRect(x + CELL * 0.28, y + CELL * 0.27, Math.max(CELL * 0.18, width - CELL * 0.62), CELL * 0.17);
 }
 
+function drawRoundedRect(x, y, width, height, radius) {
+  context.beginPath();
+  if (context.roundRect) {
+    context.roundRect(x, y, width, height, radius);
+  } else {
+    context.rect(x, y, width, height);
+  }
+  context.closePath();
+}
+
 function drawPlayer() {
   const progress = Math.min(1, Math.max(0, (performance.now() - (player.movingUntil - GAME_CONFIG.moveDuration)) / GAME_CONFIG.moveDuration));
   const eased = 1 - (1 - progress) * (1 - progress);
   const x = (player.fromX + (player.x - player.fromX) * eased) * CELL;
   const y = rowScreenY(player.fromY + (player.y - player.fromY) * eased);
-  const jump = Math.sin(eased * Math.PI) * CELL * 0.18;
-  context.fillStyle = '#203442';
-  context.fillRect(x + CELL * 0.25, y + CELL * 0.71, CELL * 0.5, CELL * 0.1);
-  context.fillStyle = '#f7d7b6';
-  context.fillRect(x + CELL * 0.3, y + CELL * 0.17 - jump, CELL * 0.4, CELL * 0.3);
-  context.fillStyle = '#f4c95d';
-  context.fillRect(x + CELL * 0.23, y + CELL * 0.42 - jump, CELL * 0.54, CELL * 0.34);
+  const arc = Math.sin(eased * Math.PI);
+  const jump = arc * CELL * 0.18;
+  const scale = CELL * 0.007;
+  const centerX = x + CELL * 0.5;
+  const groundY = y + CELL * 0.59;
+  const shadowScale = scale * (1 - arc * 0.22);
+
+  context.save();
+  context.fillStyle = 'rgba(71, 81, 93, 0.28)';
+  context.beginPath();
+  context.ellipse(centerX, groundY + 23 * scale, 34 * shadowScale, 13 * shadowScale, 0, 0, Math.PI * 2);
+  context.fill();
+
+  const image = playerImages[player.direction];
+  if (image.complete && image.naturalWidth) {
+    const height = CELL * 0.85;
+    const width = height * image.naturalWidth / image.naturalHeight;
+    context.drawImage(image, centerX - width / 2, groundY + 0.2 * CELL - jump - height, width, height);
+    context.restore();
+    return;
+  }
+
+  context.translate(centerX, groundY - jump);
+  context.scale(scale, scale);
+
+  // 뒤쪽 빨간 배낭
+  context.fillStyle = '#E86D5A';
+  drawRoundedRect(-32, -26, 64, 34, 14);
+  context.fill();
+
+  // 신발
+  context.fillStyle = '#47515D';
+  drawRoundedRect(-18, 12, 13, 14, 6);
+  context.fill();
+  drawRoundedRect(5, 12, 13, 14, 6);
+  context.fill();
+
+  // 노란 우비 몸통
+  context.fillStyle = '#F4C95D';
+  drawRoundedRect(-26, -24, 52, 42, 20);
+  context.fill();
+
+  // 후드와 얼굴
+  context.beginPath();
+  context.arc(0, -42, 29, 0, Math.PI * 2);
+  context.fill();
+
+  context.fillStyle = '#FFF9E8';
+  context.beginPath();
+  context.arc(0, -38, 21, 0, Math.PI * 2);
+  context.fill();
+
+  // 눈
+  context.fillStyle = '#47515D';
+  context.beginPath();
+  context.arc(-10, -38, 4.2, 0, Math.PI * 2);
+  context.arc(10, -38, 4.2, 0, Math.PI * 2);
+  context.fill();
+
+  // 단추
+  context.fillStyle = '#E86D5A';
+  context.beginPath();
+  context.arc(0, -4, 4, 0, Math.PI * 2);
+  context.arc(0, 7, 4, 0, Math.PI * 2);
+  context.fill();
+
+  context.restore();
 }
 
 function render() {
   drawMap();
   if (player) drawPlayer();
-  if (flashTime > 0) {
-    const progress = flashTime / GAME_CONFIG.crashDuration;
-    const playerX = (player.x + 0.5) * CELL;
-    const playerY = rowScreenY(player.y) + CELL * 0.5;
-    context.fillStyle = `rgba(255, 245, 215, ${progress * 0.45})`;
-    context.fillRect(0, 0, canvas.width, canvas.height);
-    context.fillStyle = `rgba(255, 109, 69, ${progress})`;
-    context.beginPath();
-    context.arc(playerX, playerY, CELL * (0.35 + (1 - progress) * 0.9), 0, Math.PI * 2);
-    context.fill();
+  if (gameState === 'crashing') {
+    const remaining = isPaused ? pausedCrashTime : Math.max(0, crashUntil - performance.now());
+    const progress = 1 - remaining / GAME_CONFIG.crashDuration;
+    if (crashImage.complete && crashImage.naturalWidth) {
+      const expansion = Math.min(1, progress / 0.22);
+      const size = CELL * (0.3 + 2.2 * (1 - (1 - expansion) ** 3));
+      context.save();
+      context.globalAlpha = progress < 0.35 ? 1 : Math.max(0, (1 - progress) / 0.65);
+      context.drawImage(crashImage, crashPosition.x - size / 2, crashPosition.y - size / 2, size, size);
+      context.restore();
+    }
   }
 }
 
