@@ -36,3 +36,16 @@
 2026-12-09 08:44 / 전진 거리에 따른 차량 속도 점진 증가 / game.js, stageData.js, prompt.txt, work-log.md / 초반 속도를 낮추고 최고 전진 거리에 따라 점진적으로 상승하되 증가폭을 완화함
 2026-12-09 08:52 / 충돌 시 배경음 정지와 게임 오버음 변경 / game.js, assets/audio/game-over-sad.wav, CREDITS.md, prompt.txt, work-log.md / 충돌에서 음악을 멈추고 재시작 시 재생하며 2초 하강 선율을 적용함
 2026-12-09 08:54 / 초반 차량 간격 확대 / stageData.js, prompt.txt, work-log.md / 초기 차선 간격 배율만 15% 높여 후반 설정과 속도 증가를 유지함
+2026-12-09 09:19 / 정지 시 경찰 추격과 체포 추가 / game.js, config.js, CREDITS.md, prompt.txt, work-log.md / 4초에 추격을 표시하고 8초에 게임 오버되며 이동과 재시작 시 시간을 초기화함
+2026-12-09 09:24 / 경찰의 지속 추격 동작 변경 / game.js, config.js, prompt.txt, work-log.md / 5칸 전진 후 거리를 두고 따라오며 정지 시 서서히 접근하고 이동 중 거리를 벌림
+2026-12-09 09:28 / 경찰 독립 추격 및 차량 양보 구현 / game.js, config.js, prompt.txt, work-log.md / 경찰을 후진 없는 저속 위치로 관리하고 점유 차선의 차량과 생성을 정지함
+2026-12-09 09:30 / 경찰 속도 및 차량 간격 조정 / config.js, prompt.txt, work-log.md / 경찰 속도를 0.30에서 0.36칸/초로 높이고 차량 기본 간격 범위를 소폭 확대함
+2026-12-09 09:32 / 경찰 추격 속도 조정 / config.js, prompt.txt, work-log.md / 경찰 전진 속도를 한 칸당 0.7초로 설정함
+2026-12-09 09:35 / 경찰 뒷모습과 체포 호루라기 적용 / assets/images/police-back.png, assets/audio/police-whistle.wav, game.js, CREDITS.md, prompt.txt, work-log.md / 기존 플레이어 스타일을 참고해 경찰을 만들고 체포와 차량 충돌 소리를 구분함
+2026-12-09 09:38 / 사용자 제공 호루라기 효과음 적용 / assets/audio/police-whistle.mp3, game.js, CREDITS.md, prompt.txt, work-log.md / 기존 합성음을 제공된 원본 MP3로 교체하고 출처 미확인 사항을 기록함
+2026-12-09 16:02 / 비와 침수 도로 2단계 기획 추가 / spec.md, prompt.txt, work-log.md / 50점 전환 연출과 차량 발판·경찰 추격을 명세하고 미결정 판정은 분리함
+2026-12-09 16:07 / 2단계 점프 조작과 침수 실패 조건 구체화 / spec.md, prompt.txt, work-log.md / 방향키 조합·누르는 시간에 따른 거리와 물살 연출, 게임 오버 후 시작 화면 복귀를 명시함
+2026-12-09 16:14 / 2단계 침수 도로와 게임 오버 흐름 구현 / game.js, flood.js, styles.css, spec.md, CREDITS.md, tests/flood.test.mjs, tests/stage-integration.test.mjs, prompt.txt, work-log.md / 50점 전환·차량 점프·물살 실패·경찰 추격을 연결하고 단계별 동작을 검증함
+2026-12-09 16:20 / 홍수 전환 차량 유지와 발판 크기 조정 / flood.js, game.js, spec.md, tests/flood.test.mjs, tests/stage-integration.test.mjs, prompt.txt, work-log.md / 기존 차량을 3초간 고정하고 버스 2칸·기타 차량 1칸 발판으로 전환함
+2026-12-09 16:33 / 침수 단계 착지·클릭 점프·덤불 요구사항 명세 / spec.md, prompt.txt, work-log.md / 기존 방향키 규칙을 교체하고 이미지 크기와 착지 판정 및 덤불 소멸 조건을 구분함
+2026-12-09 16:40 / 침수 단계 클릭 점프·착지 판정·덤불 구현 / flood.js, game.js, tests/flood.test.mjs, tests/stage-integration.test.mjs, prompt.txt, work-log.md / 차량 표시 폭과 착지 범위를 맞추고 0.5초 점프 및 소멸 발판을 검증함

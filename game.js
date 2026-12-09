@@ -1,5 +1,6 @@
 import { GAME_CONFIG, VEHICLE_TYPES } from './config.js';
 import { STAGE_DATA, getSpeedMultiplier } from './stageData.js';
+import { FloodStage } from './flood.js';
 
 const canvas = document.querySelector('#game-canvas');
 const context = canvas.getContext('2d');
@@ -28,8 +29,11 @@ for (const type of VEHICLE_TYPES) {
 }
 const crashImage = new Image();
 crashImage.src = './assets/images/collision-burst.png';
-const sounds = Object.fromEntries(['start', 'move', 'crash', 'game-over', 'record'].map((name) => {
-  const sound = new Audio(`./assets/audio/${name === 'crash' ? 'crash-impact' : name === 'game-over' ? 'game-over-sad' : name}.wav`);
+const policeImage = new Image();
+policeImage.src = './assets/images/police-back.png';
+const sounds = Object.fromEntries(['start', 'move', 'crash', 'game-over', 'record', 'police-whistle'].map((name) => {
+  const filename = name === 'crash' ? 'crash-impact.wav' : name === 'game-over' ? 'game-over-sad.wav' : name === 'police-whistle' ? 'police-whistle.mp3' : `${name}.wav`;
+  const sound = new Audio(`./assets/audio/${filename}`);
   sound.preload = 'auto';
   return [name, sound];
 }));
@@ -81,6 +85,10 @@ let cameraY = 0;
 let generatedTo = 0;
 let crashUntil = 0;
 let crashPosition = null;
+let caughtByPolice = false;
+let policeY = null;
+let policeX = GAME_CONFIG.playerStartColumn;
+let flood = null;
 let touchStart = null;
 let isBooted = false;
 let isGameStartEnabled = false;
@@ -139,6 +147,10 @@ function resetGame() {
   cameraY = 0;
   crashUntil = 0;
   crashPosition = null;
+  caughtByPolice = false;
+  policeY = null;
+  policeX = GAME_CONFIG.playerStartColumn;
+  flood = null;
   updateScore();
 }
 
@@ -157,13 +169,13 @@ function setGameState(nextState) {
     startLoop();
   } else {
     stopLoop();
-    statusMessage.textContent = nextState === 'gameover' ? '충돌했습니다. 다시 시작해 기록을 넘어서세요.' : '방향키 또는 WASD로 움직일 수 있습니다.';
+    statusMessage.textContent = nextState === 'gameover' ? (caughtByPolice ? '경찰에게 잡혔습니다. 다시 도전하세요.' : '충돌했습니다. 다시 시작해 기록을 넘어서세요.') : '방향키 또는 WASD로 움직일 수 있습니다.';
   }
 }
 
 function startGame() {
   if (!isGameStartEnabled || isPaused) return;
-  const isRestart = gameState === 'gameover';
+  const isRestart = backgroundMusic.paused && musicStarted;
   stopSounds();
   resetGame();
   setGameState('playing');
@@ -211,18 +223,20 @@ function showGameOver() {
   finalScoreElement.textContent = score;
   finalBestScoreElement.textContent = bestScore;
   newRecordElement.classList.toggle('is-hidden', !isNewRecord);
-  setGameState('gameover');
+  setGameState('start');
   const playResult = () => {
-    if (gameState !== 'gameover') return;
+    if (gameState !== 'start') return;
     playSound('game-over', isNewRecord ? () => {
-      if (gameState === 'gameover') playSound('record');
+      if (gameState === 'start') playSound('record');
     } : null);
   };
-  if (!sounds.crash.paused && !sounds.crash.ended) sounds.crash.onended = playResult;
+  const endingSound = sounds[caughtByPolice ? 'police-whistle' : 'crash'];
+  if (!endingSound.paused && !endingSound.ended) endingSound.onended = playResult;
   else playResult();
 }
 
-function beginCrash() {
+function beginCrash(police = false) {
+  caughtByPolice = police;
   backgroundMusic.pause();
   const progress = Math.min(1, Math.max(0, (performance.now() - (player.movingUntil - GAME_CONFIG.moveDuration)) / GAME_CONFIG.moveDuration));
   const eased = 1 - (1 - progress) * (1 - progress);
@@ -232,8 +246,8 @@ function beginCrash() {
   };
   crashUntil = performance.now() + GAME_CONFIG.crashDuration;
   gameState = 'crashing';
-  playSound('crash');
-  statusMessage.textContent = '충돌했습니다.';
+  playSound(police ? 'police-whistle' : 'crash');
+  statusMessage.textContent = police ? '경찰에게 잡혔습니다.' : '충돌했습니다.';
 }
 
 function movePlayer(dx, dy) {
@@ -242,6 +256,7 @@ function movePlayer(dx, dy) {
   const nextX = Math.max(0, Math.min(COLUMNS - 1, player.x + dx));
   const nextY = Math.max(0, player.y + dy);
   if (nextX === player.x && nextY === player.y) return;
+  statusMessage.textContent = '방향키 또는 WASD, 스와이프로 한 칸씩 이동하세요.';
   playSound('move');
 
   player.fromX = player.x;
@@ -253,7 +268,15 @@ function movePlayer(dx, dy) {
 
   if (player.y > score) {
     score = player.y;
+    if (score >= GAME_CONFIG.policeStartScore && policeY === null) {
+      policeY = Math.max(0, player.y - GAME_CONFIG.policeFollowDistance);
+      policeX = player.x;
+    }
     updateScore();
+    if (score >= 50 && !flood) {
+      flood = new FloodStage(player, policeY, policeX, lanes, VEHICLE_TYPES);
+      statusMessage.textContent = '물이 몰려옵니다! 차량 위로 올라가세요.';
+    }
   }
 }
 
@@ -264,12 +287,50 @@ function update(deltaTime) {
   }
 
   const seconds = Math.min(deltaTime, GAME_CONFIG.maxFrameDelta) / 1000;
+  if (flood) {
+    const previousPhase = flood.phase;
+    const outcome = flood.update(seconds * 1000);
+    if (previousPhase === 'transition' && flood.phase === 'playing') {
+      statusMessage.textContent = '클릭해 점프하고 마우스로 착지 위치를 정하세요.';
+    }
+    if (previousPhase !== 'swept' && flood.phase === 'swept') {
+      backgroundMusic.pause();
+      statusMessage.textContent = '물에 휩쓸렸습니다!';
+    }
+    player.x = flood.x; player.y = flood.y;
+    player.fromX = player.x; player.fromY = player.y; player.movingUntil = 0;
+    if (!flood.jump && flood.phase === 'playing' && flood.row > score) {
+      score = flood.row; updateScore();
+    }
+    cameraY += (Math.max(0, flood.y - GAME_CONFIG.cameraFollowOffset) - cameraY) * Math.min(1, seconds * 8);
+    if (outcome === 'police') beginCrash(true);
+    if (outcome === 'water') showGameOver();
+    return;
+  }
+  if (policeY !== null) {
+    const lane = lanes.get(Math.round(policeY));
+    const nextX = policeX + Math.max(-seconds * 0.7, Math.min(seconds * 0.7, player.x - policeX));
+    if (!lane || lane.safe || !lane.vehicles.some((vehicle) => nextX + 0.75 > vehicle.x && nextX + 0.25 < vehicle.x + vehicle.type.length)) {
+      policeX = nextX;
+    }
+    const nextY = Math.max(policeY, Math.min(player.y, policeY + GAME_CONFIG.policeApproachSpeed * seconds));
+    const nextLane = lanes.get(Math.round(nextY));
+    const blocked = Math.round(nextY) !== Math.round(policeY) && nextLane && !nextLane.safe
+      && nextLane.vehicles.some((vehicle) => policeX + 0.75 > vehicle.x && policeX + 0.25 < vehicle.x + vehicle.type.length);
+    if (!blocked) policeY = nextY;
+    if (Math.abs(player.y - policeY) <= 1.5) statusMessage.textContent = '경찰이 다가옵니다! 움직이세요.';
+    if (Math.abs(player.y - policeY) <= 0.4 && Math.abs(player.x - policeX) <= 0.65) {
+      beginCrash(true);
+      return;
+    }
+  }
   const speedMultiplier = getSpeedMultiplier(score);
   const targetCamera = Math.max(0, player.y - GAME_CONFIG.cameraFollowOffset);
   cameraY += (targetCamera - cameraY) * Math.min(1, seconds * 8);
 
   for (const lane of lanes.values()) {
     if (lane.safe) continue;
+    if (policeY !== null && lane.row === Math.round(policeY)) continue;
     const speed = lane.type.speed * speedMultiplier / CELL;
     for (const vehicle of lane.vehicles) vehicle.x += lane.direction * speed * seconds;
 
@@ -351,9 +412,9 @@ function drawMap() {
   }
 }
 
-function drawVehicle(vehicle, y, direction) {
+function drawVehicle(vehicle, y, direction, length = vehicle.type.length) {
   const x = vehicle.x * CELL;
-  const width = vehicle.type.length * CELL;
+  const width = length * CELL;
   const image = vehicleImages.get(vehicle.type);
   if (image.complete && image.naturalWidth) {
     context.save();
@@ -459,8 +520,43 @@ function drawPlayer() {
   context.restore();
 }
 
+function drawPolice() {
+  if (policeY === null) return;
+  const x = (policeX + 0.5) * CELL;
+  const y = rowScreenY(policeY) + CELL * 0.5;
+
+  if (policeImage.complete && policeImage.naturalWidth) {
+    const height = CELL * 0.85;
+    const width = height * policeImage.naturalWidth / policeImage.naturalHeight;
+    context.drawImage(policeImage, x - width / 2, y + CELL * 0.29 - height, width, height);
+    return;
+  }
+
+  context.save();
+  context.translate(x, y);
+  context.fillStyle = '#47515D';
+  drawRoundedRect(-CELL * 0.25, -CELL * 0.05, CELL * 0.5, CELL * 0.45, CELL * 0.12);
+  context.fill();
+  context.fillStyle = '#FFF9E8';
+  context.beginPath();
+  context.arc(0, -CELL * 0.14, CELL * 0.19, 0, Math.PI * 2);
+  context.fill();
+  context.fillStyle = '#47515D';
+  drawRoundedRect(-CELL * 0.23, -CELL * 0.34, CELL * 0.46, CELL * 0.17, CELL * 0.06);
+  context.fill();
+  context.fillStyle = '#F4C95D';
+  context.fillRect(-CELL * 0.06, -CELL * 0.31, CELL * 0.12, CELL * 0.06);
+  context.restore();
+}
+
 function render() {
+  if (flood) {
+    if (flood.phase === 'transition') drawMap();
+    flood.draw(context, canvas, CELL, cameraY, drawVehicle, VEHICLE_TYPES, playerImages[player.direction], policeImage);
+    return;
+  }
   drawMap();
+  if (player && (gameState === 'playing' || (gameState === 'crashing' && caughtByPolice))) drawPolice();
   if (player) drawPlayer();
   if (gameState === 'crashing') {
     const remaining = isPaused ? pausedCrashTime : Math.max(0, crashUntil - performance.now());
@@ -532,14 +628,32 @@ export function bootGame() {
     const direction = handleDirection(event.key);
     if (direction) {
       event.preventDefault();
-      movePlayer(...direction);
+      if (!flood) movePlayer(...direction);
     }
     if ((event.key === 'Enter' || event.key === ' ') && gameState === 'gameover') startGame();
   });
 
+  const cursorPosition = (event) => {
+    const rect = canvas.getBoundingClientRect();
+    const x = (event.clientX - rect.left) * canvas.width / rect.width;
+    const y = (event.clientY - rect.top) * canvas.height / rect.height;
+    return [x / CELL - 0.5, cameraY + (canvas.height - y) / CELL - 0.5];
+  };
+  canvas.addEventListener('click', (event) => {
+    if (!flood || isPaused || gameState !== 'playing') return;
+    if (flood.startJump(...cursorPosition(event))) {
+      player.direction = 'back';
+      playSound('move');
+    }
+  });
+  window.addEventListener('mousemove', (event) => {
+    if (flood && !isPaused && gameState === 'playing') flood.aimJump(...cursorPosition(event));
+  });
+
   canvas.addEventListener('touchstart', (event) => {
+    if (flood) return;
     const touch = event.changedTouches[0];
-    touchStart = { x: touch.clientX, y: touch.clientY };
+    touchStart = { x: touch.clientX, y: touch.clientY, time: performance.now() };
   }, { passive: true });
 
   canvas.addEventListener('touchend', (event) => {
@@ -549,6 +663,7 @@ export function bootGame() {
     const dy = touch.clientY - touchStart.y;
     touchStart = null;
     if (Math.max(Math.abs(dx), Math.abs(dy)) < GAME_CONFIG.minSwipeDistance) return;
+    if (flood) return;
     movePlayer(Math.abs(dx) > Math.abs(dy) ? Math.sign(dx) : 0, Math.abs(dy) >= Math.abs(dx) ? -Math.sign(dy) : 0);
   }, { passive: true });
 
