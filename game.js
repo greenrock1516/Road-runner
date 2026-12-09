@@ -89,6 +89,8 @@ let caughtByPolice = false;
 let policeY = null;
 let policeX = GAME_CONFIG.playerStartColumn;
 let flood = null;
+let nextStageScore = 50;
+let floodCursor = null;
 let touchStart = null;
 let isBooted = false;
 let isGameStartEnabled = false;
@@ -151,6 +153,8 @@ function resetGame() {
   policeY = null;
   policeX = GAME_CONFIG.playerStartColumn;
   flood = null;
+  nextStageScore = 50;
+  floodCursor = null;
   updateScore();
 }
 
@@ -273,8 +277,10 @@ function movePlayer(dx, dy) {
       policeX = player.x;
     }
     updateScore();
-    if (score >= 50 && !flood) {
+    if (score >= nextStageScore && !flood) {
+      nextStageScore += 50;
       flood = new FloodStage(player, policeY, policeX, lanes, VEHICLE_TYPES);
+      flood.maxRow = nextStageScore;
       statusMessage.textContent = '물이 몰려옵니다! 차량 위로 올라가세요.';
     }
   }
@@ -288,6 +294,8 @@ function update(deltaTime) {
 
   const seconds = Math.min(deltaTime, GAME_CONFIG.maxFrameDelta) / 1000;
   if (flood) {
+    cameraY += (Math.max(0, flood.y - GAME_CONFIG.cameraFollowOffset) - cameraY) * Math.min(1, seconds * 8);
+    if (flood.jump && floodCursor) flood.aimJump(...cursorPosition(floodCursor));
     const previousPhase = flood.phase;
     const outcome = flood.update(seconds * 1000);
     if (previousPhase === 'transition' && flood.phase === 'playing') {
@@ -302,9 +310,23 @@ function update(deltaTime) {
     if (!flood.jump && flood.phase === 'playing' && flood.row > score) {
       score = flood.row; updateScore();
     }
-    cameraY += (Math.max(0, flood.y - GAME_CONFIG.cameraFollowOffset) - cameraY) * Math.min(1, seconds * 8);
+    if (!outcome && flood.phase === 'playing' && !flood.jump && score >= nextStageScore) {
+      flood.phase = 'draining';
+      flood.drainElapsed = 0;
+      ensureMap(flood.row + ROWS + GAME_CONFIG.futureMapRows);
+      statusMessage.textContent = '물이 빠지고 도로가 드러납니다.';
+      nextStageScore += 50;
+    }
     if (outcome === 'police') beginCrash(true);
     if (outcome === 'water') showGameOver();
+    if (outcome === 'dry') {
+      player.x = Math.max(0, Math.min(COLUMNS - 1, Math.round(flood.x)));
+      player.y = flood.row;
+      player.fromX = player.x; player.fromY = player.y; player.movingUntil = 0;
+      policeX = flood.policeX; policeY = flood.policeY;
+      flood = null;
+      statusMessage.textContent = '방향키 또는 WASD, 스와이프로 한 칸씩 이동하세요.';
+    }
     return;
   }
   if (policeY !== null) {
@@ -551,7 +573,7 @@ function drawPolice() {
 
 function render() {
   if (flood) {
-    if (flood.phase === 'transition') drawMap();
+    if (flood.phase === 'transition' || flood.phase === 'draining') drawMap();
     flood.draw(context, canvas, CELL, cameraY, drawVehicle, VEHICLE_TYPES, playerImages[player.direction], policeImage);
     return;
   }
@@ -604,6 +626,13 @@ function handleDirection(key) {
   return directions[key];
 }
 
+function cursorPosition(event) {
+  const rect = canvas.getBoundingClientRect();
+  const x = (event.clientX - rect.left) * canvas.width / rect.width;
+  const y = (event.clientY - rect.top) * canvas.height / rect.height;
+  return [x / CELL - 0.5, cameraY + (canvas.height - y) / CELL - 0.5];
+}
+
 export function bootGame() {
   if (isBooted) return;
 
@@ -633,21 +662,19 @@ export function bootGame() {
     if ((event.key === 'Enter' || event.key === ' ') && gameState === 'gameover') startGame();
   });
 
-  const cursorPosition = (event) => {
-    const rect = canvas.getBoundingClientRect();
-    const x = (event.clientX - rect.left) * canvas.width / rect.width;
-    const y = (event.clientY - rect.top) * canvas.height / rect.height;
-    return [x / CELL - 0.5, cameraY + (canvas.height - y) / CELL - 0.5];
-  };
   canvas.addEventListener('click', (event) => {
     if (!flood || isPaused || gameState !== 'playing') return;
+    floodCursor = { clientX: event.clientX, clientY: event.clientY };
     if (flood.startJump(...cursorPosition(event))) {
       player.direction = 'back';
       playSound('move');
     }
   });
   window.addEventListener('mousemove', (event) => {
-    if (flood && !isPaused && gameState === 'playing') flood.aimJump(...cursorPosition(event));
+    if (flood && !isPaused && gameState === 'playing') {
+      floodCursor = { clientX: event.clientX, clientY: event.clientY };
+      flood.aimJump(...cursorPosition(floodCursor));
+    }
   });
 
   canvas.addEventListener('touchstart', (event) => {

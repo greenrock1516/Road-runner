@@ -47,7 +47,9 @@ test('차량을 놓치면 떠내려간 뒤 실패한다', () => {
 test('경찰은 앞에 있는 플레이어를 추격하고 닿으면 체포한다', () => {
   const stage = new FloodStage({ x: 2, y: 50 }, 49, 2, new Map(), types);
   stage.update(3000);
-  stage.update(750);
+  stage.update(549);
+  assert.equal(stage.policeToY, 49);
+  stage.update(1);
   assert.equal(stage.policeToY, 50);
   assert.equal(stage.update(350), 'police');
 });
@@ -66,6 +68,18 @@ test('기존 차량의 위치와 종류를 유지하고 발판 길이를 차종�
   assert.ok(stage.platformAt(2, 51));
   assert.ok(stage.platformAt(3, 51));
   assert.equal(stage.platformAt(4, 51), null);
+});
+
+test('떠오른 차량의 보이는 가장자리는 인접한 줄로 반올림되어도 착지한다', () => {
+  const stage = makeStage();
+  stage.update(3000);
+  stage.platforms.set(51, [{ x: 4, type: types[1], direction: 1 }]);
+  stage.platforms.set(52, []);
+  stage.elapsed = (Math.PI * 1.5 + Math.PI * 2 * 9 - 51) * 500;
+  const platform = stage.landingAt(4, 51.52);
+  assert.equal(platform?.row, 51);
+  assert.equal(platform?.kind, 'vehicle');
+  assert.equal(stage.landingAt(0, 51.52), null);
 });
 
 test('덤불 착지 후 0.5초에 사라지며 플레이어가 남아 있으면 떠내려간다', () => {

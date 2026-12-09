@@ -9,7 +9,7 @@ export const GAME_CONFIG = {
   moveDuration: 110,
   policeStartScore: 5,
   policeFollowDistance: 5,
-  policeApproachSpeed: 1 / 0.7,
+  policeApproachSpeed: 1 / 0.5,
   crashDuration: 1000,
   maxFrameDelta: 50,
   minVehicleGap: 2.8,

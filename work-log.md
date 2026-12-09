@@ -49,3 +49,6 @@
 2026-12-09 16:20 / 홍수 전환 차량 유지와 발판 크기 조정 / flood.js, game.js, spec.md, tests/flood.test.mjs, tests/stage-integration.test.mjs, prompt.txt, work-log.md / 기존 차량을 3초간 고정하고 버스 2칸·기타 차량 1칸 발판으로 전환함
 2026-12-09 16:33 / 침수 단계 착지·클릭 점프·덤불 요구사항 명세 / spec.md, prompt.txt, work-log.md / 기존 방향키 규칙을 교체하고 이미지 크기와 착지 판정 및 덤불 소멸 조건을 구분함
 2026-12-09 16:40 / 침수 단계 클릭 점프·착지 판정·덤불 구현 / flood.js, game.js, tests/flood.test.mjs, tests/stage-integration.test.mjs, prompt.txt, work-log.md / 차량 표시 폭과 착지 범위를 맞추고 0.5초 점프 및 소멸 발판을 검증함
+2026-12-09 16:46 / 경찰 추격 속도 증가 / config.js, flood.js, tests/flood.test.mjs, prompt.txt, work-log.md / 도로·침수 단계의 경찰 전진 시간을 각각 0.2초 단축함
+2026-12-09 16:48 / 50칸 간격 스테이지 전환과 배수 연출 구현 / game.js, flood.js, spec.md, tests/stage-integration.test.mjs, prompt.txt, work-log.md / 100칸마다 3초간 배수 후 도로로 복귀하고 다음 침수 구간을 반복함
+2026-12-09 16:54 / 침수 단계 차량 착지 판정 수정 / game.js, flood.js, tests/flood.test.mjs, tests/stage-integration.test.mjs, prompt.txt, work-log.md / 카메라 이동 시 커서 목표를 갱신하고 차량의 상하 움직임을 착지 판정에 반영함

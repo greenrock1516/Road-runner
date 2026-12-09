@@ -26,6 +26,8 @@ export class FloodStage {
     this.policeFromY = this.policeY;
     this.policeToY = this.policeY;
     this.drift = 0;
+    this.maxRow = Infinity;
+    this.drainElapsed = 0;
   }
 
   platformLength(vehicle) {
@@ -58,6 +60,28 @@ export class FloodStage {
     return null;
   }
 
+  landingAt(x, y) {
+    const rows = [Math.round(y), Math.round(y) - 1, Math.round(y) + 1];
+    for (const row of rows) {
+      if (row < 50) continue;
+      const vehicles = this.rowPlatforms(row);
+      for (let index = 0; index < vehicles.length; index++) {
+        const vehicle = vehicles[index];
+        const left = vehicle.x + this.platformOffset(row, index);
+        const bob = Math.sin(this.elapsed / 500 + row + index) * 0.06;
+        if (x + 0.5 >= left && x + 0.5 <= left + vehicle.type.length && Math.abs(y - (row - bob)) <= 0.5) {
+          return { row, index, kind: 'vehicle' };
+        }
+      }
+      if (Math.round(y) === row) {
+        for (const bush of this.rowBushes(row)) {
+          if (!bush.gone && x + 0.5 >= bush.x && x + 0.5 <= bush.x + 1) return { row, kind: 'bush', bush };
+        }
+      }
+    }
+    return null;
+  }
+
   rowBushes(row) {
     if (!this.bushes.has(row) && row % 5 === 0) this.bushes.set(row, [1, 4, 7].map(x => ({ x, expires: null, gone: false })));
     return this.bushes.get(row) || [];
@@ -66,7 +90,7 @@ export class FloodStage {
   aimJump(x, y) {
     if (!this.jump) return;
     this.jump.toX = Math.max(0, Math.min(8, x));
-    this.jump.toY = Math.max(this.jump.fromY + 1, Math.min(this.jump.fromY + 2, y));
+    this.jump.toY = Math.min(this.maxRow, Math.max(this.jump.fromY + 1, Math.min(this.jump.fromY + 2, y)));
   }
 
   startJump(x, y) {
@@ -79,6 +103,10 @@ export class FloodStage {
 
   update(delta) {
     this.elapsed += delta;
+    if (this.phase === 'draining') {
+      this.drainElapsed = Math.min(TRANSITION_TIME, this.drainElapsed + delta);
+      return this.drainElapsed >= TRANSITION_TIME ? 'dry' : null;
+    }
     if (this.phase === 'transition') {
       if (this.elapsed >= TRANSITION_TIME) {
         this.phase = 'playing';
@@ -116,9 +144,9 @@ export class FloodStage {
       this.x = this.jump.fromX + (this.jump.toX - this.jump.fromX) * p;
       this.y = this.jump.fromY + (this.jump.toY - this.jump.fromY) * p;
       if (p === 1) {
-        this.row = Math.round(this.y);
+        this.platform = this.landingAt(this.x, this.y);
+        this.row = this.platform ? this.platform.row : Math.round(this.y);
         this.y = this.row;
-        this.platform = this.platformAt(this.x, this.row);
         this.jump = null;
         if (!this.platform) { this.phase = 'swept'; return null; }
         if (this.platform.kind === 'bush' && this.platform.bush.expires === null) this.platform.bush.expires = this.elapsed + 500;
@@ -131,7 +159,7 @@ export class FloodStage {
       const p = Math.min(1, this.policeJump / 350);
       this.policeY = this.policeFromY + (this.policeToY - this.policeFromY) * p;
       if (p === 1) { this.policeFromY = this.policeToY; this.policeJump = 0; }
-    } else if (this.policeJump >= 750 && this.policeY < this.y) {
+    } else if (this.policeJump >= 550 && this.policeY < this.y) {
       const nextY = Math.min(Math.ceil(this.policeY + 1), Math.floor(this.y));
       let targetY = nextY;
       let vehicles = this.rowPlatforms(targetY);
@@ -153,8 +181,8 @@ export class FloodStage {
 
   draw(context, canvas, cell, cameraY, drawVehicle, types, playerImage, policeImage) {
     const rowY = row => canvas.height - (row - cameraY + 1) * cell;
-    const floodAmount = this.phase === 'transition' ? Math.min(1, this.elapsed / TRANSITION_TIME) : 1;
-    if (this.phase !== 'transition') {
+    const floodAmount = this.phase === 'transition' ? Math.min(1, this.elapsed / TRANSITION_TIME) : this.phase === 'draining' ? 1 - this.drainElapsed / TRANSITION_TIME : 1;
+    if (this.phase !== 'transition' && this.phase !== 'draining') {
       context.fillStyle = '#47515D';
       context.fillRect(0, 0, canvas.width, canvas.height);
     }
@@ -173,7 +201,7 @@ export class FloodStage {
     }
     const start = Math.max(0, Math.floor(cameraY) - 1);
     const end = Math.ceil(cameraY + canvas.height / cell) + 1;
-    for (let row = start; this.phase !== 'transition' && row <= end; row++) {
+    for (let row = start; this.phase !== 'transition' && this.phase !== 'draining' && row <= end; row++) {
       const vehicles = this.rowPlatforms(row);
       for (let index = 0; index < vehicles.length; index++) {
         const vehicle = vehicles[index];
@@ -202,7 +230,7 @@ export class FloodStage {
     const transition = this.phase === 'transition' ? Math.min(1, this.elapsed / TRANSITION_TIME) : 1;
     const floatHeight = this.phase === 'transition' ? Math.sin(transition * Math.PI) * cell * 0.35 : 0;
     drawCharacter(playerImage, this.startX + (this.x - this.startX) * transition, this.y, jumpHeight + floatHeight - driftY);
-    context.strokeStyle = 'rgba(255, 249, 232, 0.55)';
+    context.strokeStyle = `rgba(255, 249, 232, ${0.55 * floodAmount})`;
     context.lineWidth = 1;
     context.beginPath();
     for (let i = 0; i < 42; i++) {
