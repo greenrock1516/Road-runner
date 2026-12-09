@@ -29,3 +29,7 @@
 2026-12-09 05:14 / 충돌 중심 고정 애니메이션 적용 / game.js, assets/images/collision-burst.png, prompt.txt, work-log.md / 단일 폭발 이미지를 충돌 위치에서 확대하고 서서히 투명하게 해 옆으로 흐르는 현상을 제거함
 2026-12-09 05:23 / 게임 효과음 적용 순간 검토 / prompt.txt, work-log.md / 기존 조작과 상태 전환의 빈도를 기준으로 효과음과 무음 권장 순간을 구분함
 2026-12-09 05:35 / 게임 효과음 5종 제작 / assets/audio/start.wav, assets/audio/move.wav, assets/audio/crash.wav, assets/audio/game-over.wav, assets/audio/record.wav, prompt.txt, work-log.md / 각 효과음을 요청 길이에 맞춰 배경 소음 없이 합성함
+2026-12-09 05:47 / 게임 효과음 5종 적용 / game.js, prompt.txt, work-log.md / 이벤트별 효과음을 연결하고 충돌·결과·기록음을 순차 재생하며 일시정지에 대응함
+2026-12-09 05:49 / 묵직한 충돌 효과음 제작 및 적용 / assets/audio/crash-impact.wav, game.js, prompt.txt, work-log.md / 저음 충격과 짧은 금속성 타격을 합성해 기존 충돌음을 교체함
+2026-12-09 06:02 / 배경음악 및 소리 켜기·끄기 추가 / assets/audio/background-music.mp3, game.js, index.html, styles.css, prompt.txt, work-log.md / 첫 상호작용 후 낮은 음량으로 반복 재생하고 전체 소리와 일시정지를 함께 제어함
+2026-12-09 06:12 / 이미지·소리 출처 목록 작성 / CREDITS.md, prompt.txt, work-log.md / 파일과 사용 여부 및 제작 기록을 대조하고 미확인 출처와 라이선스는 확인 필요로 표시함

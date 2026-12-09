@@ -50,6 +50,18 @@ button:active {
   image-rendering: pixelated;
 }
 
+#sound-toggle {
+  position: absolute;
+  right: 12px;
+  bottom: 38px;
+  z-index: 3;
+  padding: 7px 10px;
+  color: #47515D;
+  background: #FFF9E8;
+  box-shadow: none;
+  font-size: 12px;
+}
+
 .screen-panel {
   position: absolute;
   inset: 0;

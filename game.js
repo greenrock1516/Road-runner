@@ -28,6 +28,32 @@ for (const type of VEHICLE_TYPES) {
 }
 const crashImage = new Image();
 crashImage.src = './assets/images/collision-burst.png';
+const sounds = Object.fromEntries(['start', 'move', 'crash', 'game-over', 'record'].map((name) => {
+  const sound = new Audio(`./assets/audio/${name === 'crash' ? 'crash-impact' : name}.wav`);
+  sound.preload = 'auto';
+  return [name, sound];
+}));
+sounds.move.volume = 0.45;
+const backgroundMusic = new Audio('./assets/audio/background-music.mp3');
+backgroundMusic.loop = true;
+backgroundMusic.volume = 0.12;
+let musicStarted = false;
+
+function playSound(name, onEnded) {
+  const sound = sounds[name];
+  sound.pause();
+  sound.currentTime = 0;
+  sound.onended = onEnded || null;
+  sound.play().catch(() => {});
+}
+
+function stopSounds() {
+  for (const sound of Object.values(sounds)) {
+    sound.onended = null;
+    sound.pause();
+    sound.currentTime = 0;
+  }
+}
 const startScreen = document.querySelector('#start-screen');
 const gameoverScreen = document.querySelector('#gameover-screen');
 const startButton = document.querySelector('#start-button');
@@ -38,6 +64,7 @@ const bestScoreElement = document.querySelector('#best-score');
 const finalScoreElement = document.querySelector('#final-score');
 const finalBestScoreElement = document.querySelector('#final-best-score');
 const newRecordElement = document.querySelector('#new-record');
+const soundToggle = document.querySelector('#sound-toggle');
 
 const COLUMNS = GAME_CONFIG.columns;
 const ROWS = GAME_CONFIG.visibleRows;
@@ -136,8 +163,10 @@ function setGameState(nextState) {
 
 function startGame() {
   if (!isGameStartEnabled || isPaused) return;
+  stopSounds();
   resetGame();
   setGameState('playing');
+  playSound('start');
 }
 
 export function pauseGame() {
@@ -146,7 +175,7 @@ export function pauseGame() {
   isPaused = true;
   wasRunningBeforePause = gameState === 'playing' || gameState === 'crashing';
   pausedCrashTime = gameState === 'crashing' ? Math.max(0, crashUntil - performance.now()) : 0;
-  pausedAudio = [...document.querySelectorAll('audio')].filter((audio) => !audio.paused);
+  pausedAudio = [backgroundMusic, ...Object.values(sounds), ...document.querySelectorAll('audio')].filter((audio) => !audio.paused);
   pausedAudio.forEach((audio) => audio.pause());
   stopLoop();
 }
@@ -178,6 +207,14 @@ function showGameOver() {
   finalBestScoreElement.textContent = bestScore;
   newRecordElement.classList.toggle('is-hidden', !isNewRecord);
   setGameState('gameover');
+  const playResult = () => {
+    if (gameState !== 'gameover') return;
+    playSound('game-over', isNewRecord ? () => {
+      if (gameState === 'gameover') playSound('record');
+    } : null);
+  };
+  if (!sounds.crash.paused && !sounds.crash.ended) sounds.crash.onended = playResult;
+  else playResult();
 }
 
 function beginCrash() {
@@ -189,15 +226,17 @@ function beginCrash() {
   };
   crashUntil = performance.now() + GAME_CONFIG.crashDuration;
   gameState = 'crashing';
+  playSound('crash');
   statusMessage.textContent = '충돌했습니다.';
 }
 
 function movePlayer(dx, dy) {
-  if (gameState !== 'playing' || performance.now() < player.movingUntil) return;
+  if (gameState !== 'playing' || isPaused || performance.now() < player.movingUntil) return;
   player.direction = dy > 0 ? 'back' : dy < 0 ? 'front' : dx < 0 ? 'left' : 'right';
   const nextX = Math.max(0, Math.min(COLUMNS - 1, player.x + dx));
   const nextY = Math.max(0, player.y + dy);
   if (nextX === player.x && nextY === player.y) return;
+  playSound('move');
 
   player.fromX = player.x;
   player.fromY = player.y;
@@ -467,6 +506,18 @@ export function bootGame() {
   if (isBooted) return;
 
   isBooted = true;
+  window.addEventListener('pointerdown', () => {
+    if (musicStarted || isPaused) return;
+    backgroundMusic.play().then(() => { musicStarted = true; }).catch(() => {});
+  });
+  soundToggle.addEventListener('click', () => {
+    const muted = !backgroundMusic.muted;
+    backgroundMusic.muted = muted;
+    Object.values(sounds).forEach((sound) => { sound.muted = muted; });
+    soundToggle.textContent = muted ? '소리 꺼짐' : '소리 켜짐';
+    soundToggle.setAttribute('aria-pressed', String(!muted));
+    soundToggle.setAttribute('aria-label', muted ? '소리 켜기' : '소리 끄기');
+  });
   startButton.disabled = true;
   startButton.addEventListener('click', startGame);
   restartButton.addEventListener('click', startGame);
