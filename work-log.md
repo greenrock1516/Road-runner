@@ -52,3 +52,4 @@
 2026-12-09 16:46 / 경찰 추격 속도 증가 / config.js, flood.js, tests/flood.test.mjs, prompt.txt, work-log.md / 도로·침수 단계의 경찰 전진 시간을 각각 0.2초 단축함
 2026-12-09 16:48 / 50칸 간격 스테이지 전환과 배수 연출 구현 / game.js, flood.js, spec.md, tests/stage-integration.test.mjs, prompt.txt, work-log.md / 100칸마다 3초간 배수 후 도로로 복귀하고 다음 침수 구간을 반복함
 2026-12-09 16:54 / 침수 단계 차량 착지 판정 수정 / game.js, flood.js, tests/flood.test.mjs, tests/stage-integration.test.mjs, prompt.txt, work-log.md / 카메라 이동 시 커서 목표를 갱신하고 차량의 상하 움직임을 착지 판정에 반영함
+2026-12-09 17:06 / 차량 착지 판정을 화면상 이미지 겹침 기준으로 변경 / flood.js, tests/flood.test.mjs, prompt.txt, work-log.md / 칸 중심 판정 대신 차량과 캐릭터 표시 영역을 비교하고 물 위 실패 사례를 검증함

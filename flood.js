@@ -28,6 +28,7 @@ export class FloodStage {
     this.drift = 0;
     this.maxRow = Infinity;
     this.drainElapsed = 0;
+    this.playerAspect = 2 / 3;
   }
 
   platformLength(vehicle) {
@@ -61,23 +62,30 @@ export class FloodStage {
   }
 
   landingAt(x, y) {
-    const rows = [Math.round(y), Math.round(y) - 1, Math.round(y) + 1];
-    for (const row of rows) {
+    const width = 0.85 * this.playerAspect;
+    const player = { left: x + 0.5 - width / 2, right: x + 0.5 + width / 2, top: -y - 1.06, bottom: -y - 0.21 };
+    for (let row = Math.max(50, Math.floor(y) - 2); row <= Math.ceil(y) + 2; row++) this.rowPlatforms(row);
+    let best = null;
+    let bestOverlap = 0;
+    for (const [row, vehicles] of this.platforms) {
       if (row < 50) continue;
-      const vehicles = this.rowPlatforms(row);
       for (let index = 0; index < vehicles.length; index++) {
         const vehicle = vehicles[index];
         const left = vehicle.x + this.platformOffset(row, index);
         const bob = Math.sin(this.elapsed / 500 + row + index) * 0.06;
-        if (x + 0.5 >= left && x + 0.5 <= left + vehicle.type.length && Math.abs(y - (row - bob)) <= 0.5) {
-          return { row, index, kind: 'vehicle' };
+        const overlapX = Math.min(player.right, left + vehicle.type.length) - Math.max(player.left, left);
+        const overlapY = Math.min(player.bottom, -row - 0.1 + bob) - Math.max(player.top, -row - 0.9 + bob);
+        const overlap = Math.max(0, overlapX) * Math.max(0, overlapY);
+        if (overlap > bestOverlap) {
+          best = { row, index, kind: 'vehicle' };
+          bestOverlap = overlap;
         }
       }
-      if (Math.round(y) === row) {
-        for (const bush of this.rowBushes(row)) {
-          if (!bush.gone && x + 0.5 >= bush.x && x + 0.5 <= bush.x + 1) return { row, kind: 'bush', bush };
-        }
-      }
+    }
+    if (best) return best;
+    const row = Math.round(y);
+    for (const bush of this.rowBushes(row)) {
+      if (!bush.gone && x + 0.5 >= bush.x && x + 0.5 <= bush.x + 1) return { row, kind: 'bush', bush };
     }
     return null;
   }
@@ -180,6 +188,7 @@ export class FloodStage {
   }
 
   draw(context, canvas, cell, cameraY, drawVehicle, types, playerImage, policeImage) {
+    if (playerImage.complete && playerImage.naturalWidth && playerImage.naturalHeight) this.playerAspect = playerImage.naturalWidth / playerImage.naturalHeight;
     const rowY = row => canvas.height - (row - cameraY + 1) * cell;
     const floodAmount = this.phase === 'transition' ? Math.min(1, this.elapsed / TRANSITION_TIME) : this.phase === 'draining' ? 1 - this.drainElapsed / TRANSITION_TIME : 1;
     if (this.phase !== 'transition' && this.phase !== 'draining') {

@@ -82,6 +82,20 @@ test('떠오른 차량의 보이는 가장자리는 인접한 줄로 반올림�
   assert.equal(stage.landingAt(0, 51.52), null);
 });
 
+test('줄과 중심점이 벗어나도 캐릭터 이미지가 차량에 닿으면 착지하고 물 위는 실패한다', () => {
+  const stage = makeStage();
+  stage.update(3000);
+  for (let row = 50; row <= 53; row++) stage.platforms.set(row, []);
+  stage.bushes.set(50, []);
+  stage.platforms.set(51, [{ x: 4, type: types[1], direction: 1 }]);
+  const visibleLeft = 4 + stage.platformOffset(51, 0);
+  const touchingX = visibleLeft - 0.5 - 0.1;
+  assert.ok(touchingX + 0.5 < visibleLeft);
+  assert.equal(stage.landingAt(touchingX, 50.4)?.row, 51);
+  assert.equal(stage.landingAt(visibleLeft - 1.1, 50.4), null);
+  assert.equal(stage.landingAt(touchingX, 48), null);
+});
+
 test('덤불 착지 후 0.5초에 사라지며 플레이어가 남아 있으면 떠내려간다', () => {
   const stage = makeStage();
   stage.update(3000);
