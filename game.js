@@ -1,5 +1,5 @@
 import { GAME_CONFIG, VEHICLE_TYPES } from './config.js';
-import { STAGE_DATA } from './stageData.js';
+import { STAGE_DATA, getSpeedMultiplier } from './stageData.js';
 
 const canvas = document.querySelector('#game-canvas');
 const context = canvas.getContext('2d');
@@ -29,7 +29,7 @@ for (const type of VEHICLE_TYPES) {
 const crashImage = new Image();
 crashImage.src = './assets/images/collision-burst.png';
 const sounds = Object.fromEntries(['start', 'move', 'crash', 'game-over', 'record'].map((name) => {
-  const sound = new Audio(`./assets/audio/${name === 'crash' ? 'crash-impact' : name}.wav`);
+  const sound = new Audio(`./assets/audio/${name === 'crash' ? 'crash-impact' : name === 'game-over' ? 'game-over-sad' : name}.wav`);
   sound.preload = 'auto';
   return [name, sound];
 }));
@@ -125,6 +125,7 @@ function ensureMap(targetRow) {
 function resetGame() {
   lanes = new Map();
   generatedTo = 0;
+  score = 0;
   lanes.set(0, createLane(0));
   ensureMap(ROWS + GAME_CONFIG.initialMapRows);
   player = {
@@ -135,7 +136,6 @@ function resetGame() {
     movingUntil: 0,
     direction: 'back',
   };
-  score = 0;
   cameraY = 0;
   crashUntil = 0;
   crashPosition = null;
@@ -163,9 +163,14 @@ function setGameState(nextState) {
 
 function startGame() {
   if (!isGameStartEnabled || isPaused) return;
+  const isRestart = gameState === 'gameover';
   stopSounds();
   resetGame();
   setGameState('playing');
+  if (isRestart) {
+    backgroundMusic.currentTime = 0;
+    backgroundMusic.play().then(() => { musicStarted = true; }).catch(() => {});
+  }
   playSound('start');
 }
 
@@ -218,6 +223,7 @@ function showGameOver() {
 }
 
 function beginCrash() {
+  backgroundMusic.pause();
   const progress = Math.min(1, Math.max(0, (performance.now() - (player.movingUntil - GAME_CONFIG.moveDuration)) / GAME_CONFIG.moveDuration));
   const eased = 1 - (1 - progress) * (1 - progress);
   crashPosition = {
@@ -258,13 +264,13 @@ function update(deltaTime) {
   }
 
   const seconds = Math.min(deltaTime, GAME_CONFIG.maxFrameDelta) / 1000;
-  const stage = getStage(score);
+  const speedMultiplier = getSpeedMultiplier(score);
   const targetCamera = Math.max(0, player.y - GAME_CONFIG.cameraFollowOffset);
   cameraY += (targetCamera - cameraY) * Math.min(1, seconds * 8);
 
   for (const lane of lanes.values()) {
     if (lane.safe) continue;
-    const speed = lane.type.speed * stage.speedMultiplier / CELL;
+    const speed = lane.type.speed * speedMultiplier / CELL;
     for (const vehicle of lane.vehicles) vehicle.x += lane.direction * speed * seconds;
 
     lane.vehicles = lane.vehicles.filter((vehicle) => (
@@ -507,7 +513,7 @@ export function bootGame() {
 
   isBooted = true;
   window.addEventListener('pointerdown', () => {
-    if (musicStarted || isPaused) return;
+    if (musicStarted || isPaused || gameState === 'crashing' || gameState === 'gameover') return;
     backgroundMusic.play().then(() => { musicStarted = true; }).catch(() => {});
   });
   soundToggle.addEventListener('click', () => {

@@ -33,3 +33,6 @@
 2026-12-09 05:49 / 묵직한 충돌 효과음 제작 및 적용 / assets/audio/crash-impact.wav, game.js, prompt.txt, work-log.md / 저음 충격과 짧은 금속성 타격을 합성해 기존 충돌음을 교체함
 2026-12-09 06:02 / 배경음악 및 소리 켜기·끄기 추가 / assets/audio/background-music.mp3, game.js, index.html, styles.css, prompt.txt, work-log.md / 첫 상호작용 후 낮은 음량으로 반복 재생하고 전체 소리와 일시정지를 함께 제어함
 2026-12-09 06:12 / 이미지·소리 출처 목록 작성 / CREDITS.md, prompt.txt, work-log.md / 파일과 사용 여부 및 제작 기록을 대조하고 미확인 출처와 라이선스는 확인 필요로 표시함
+2026-12-09 08:44 / 전진 거리에 따른 차량 속도 점진 증가 / game.js, stageData.js, prompt.txt, work-log.md / 초반 속도를 낮추고 최고 전진 거리에 따라 점진적으로 상승하되 증가폭을 완화함
+2026-12-09 08:52 / 충돌 시 배경음 정지와 게임 오버음 변경 / game.js, assets/audio/game-over-sad.wav, CREDITS.md, prompt.txt, work-log.md / 충돌에서 음악을 멈추고 재시작 시 재생하며 2초 하강 선율을 적용함
+2026-12-09 08:54 / 초반 차량 간격 확대 / stageData.js, prompt.txt, work-log.md / 초기 차선 간격 배율만 15% 높여 후반 설정과 속도 증가를 유지함

@@ -28,6 +28,7 @@
 | `assets/audio/move.wav` | 플레이어 이동 효과음 | 코드로 파형 합성 | [확인 필요] | [확인 필요] |
 | `assets/audio/crash.wav` | 이전 충돌 효과음, 현재 미사용 | 코드로 파형 합성 | [확인 필요] | [확인 필요] |
 | `assets/audio/crash-impact.wav` | 현재 충돌 효과음 | 코드로 파형 합성 | [확인 필요] | [확인 필요] |
-| `assets/audio/game-over.wav` | 게임 오버 효과음 | 코드로 파형 합성 | [확인 필요] | [확인 필요] |
+| `assets/audio/game-over.wav` | 이전 게임 오버 효과음, 현재 미사용 | 코드로 파형 합성 | [확인 필요] | [확인 필요] |
+| `assets/audio/game-over-sad.wav` | 현재 게임 오버 효과음 | 코드로 파형 합성 | [확인 필요] | [확인 필요] |
 | `assets/audio/record.wav` | 새 최고 기록 효과음 | 코드로 파형 합성 | [확인 필요] | [확인 필요] |
 | `assets/audio/background-music.mp3` | 반복 재생 배경음악. 사용자가 제공한 `gr0za-background-music-background-637356.mp3`의 복사본 | 사용자 제공 파일; 제작 방법·사이트 [확인 필요] | [확인 필요] | [확인 필요] |
